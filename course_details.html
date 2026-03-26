@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Course Details - LearnHub</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .course-header {
+            background-color: var(--secondary);
+            color: white;
+            padding: 4rem 5%;
+        }
+        .course-header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+        }
+        .course-header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+            max-width: 800px;
+        }
+        .course-body {
+            padding: 3rem 5%;
+            display: flex;
+            gap: 2rem;
+        }
+        .curriculum {
+            flex: 2;
+        }
+        .enroll-card {
+            flex: 1;
+            background: var(--card-bg);
+            padding: 2rem;
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            height: fit-content;
+            position: sticky;
+            top: 100px;
+        }
+        .lesson-item {
+            padding: 1.5rem;
+            border: 1px solid var(--border);
+            margin-bottom: 1rem;
+            border-radius: var(--border-radius);
+            background: white;
+        }
+        .lesson-title {
+            font-weight: 600;
+            font-size: 1.2rem;
+            margin-bottom: 0.5rem;
+            display: flex;
+            justify-content: space-between;
+        }
+        .lesson-title span.locked {
+            color: var(--danger);
+            font-size: 0.9rem;
+        }
+        .lesson-content {
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--border);
+        }
+        .video-container {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+            margin-bottom: 1rem;
+        }
+        .video-container iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar">
+        <a href="index.html" class="nav-brand">📘 LearnHub</a>
+        <div class="nav-links" id="nav-links"></div>
+    </nav>
+
+    <div id="alert" class="alert" style="margin: 1rem 5%;"></div>
+
+    <div class="course-header" id="courseHeader">
+        <h1>Loading...</h1>
+    </div>
+
+    <div class="course-body">
+        <div class="curriculum">
+            <h2>Course Curriculum</h2>
+            <div id="lessons-container" style="margin-top: 1.5rem;">
+                <!-- Lessons -->
+            </div>
+        </div>
+        <div class="enroll-card" id="enrollmentCard">
+            <!-- Enroll button / Status -->
+            <p>Loading...</p>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const courseId = urlParams.get('id');
+
+        async function loadCourse() {
+            if (!courseId) {
+                document.getElementById('courseHeader').innerHTML = '<h1>Course Not Found</h1>';
+                return;
+            }
+
+            // Fetch Course Data
+            const res = await apiCall(`courses.php?id=${courseId}`, 'GET');
+            
+            if (res.success && res.data) {
+                const course = res.data;
+                document.getElementById('courseHeader').innerHTML = `
+                    <h1>${course.title}</h1>
+                    <p>${course.description}</p>
+                `;
+
+                // Check auth and enrollment status
+                await checkAuth();
+                const enrollCard = document.getElementById('enrollmentCard');
+                
+                let isEnrolled = false;
+                
+                if (currentUser) {
+                    if (currentUser.role === 'admin') {
+                        isEnrolled = true;
+                        enrollCard.innerHTML = `
+                            <h3>Admin Access</h3>
+                            <p style="color: var(--text-muted); margin-bottom: 1.5rem;">You have full access to this course.</p>
+                            <a href="admin_course_edit.html?id=${course.id}" class="btn btn-outline" style="width:100%; text-align:center;">Edit Course</a>
+                        `;
+                    } else {
+                        const enrollCheck = await apiCall(`enroll.php?action=check&course_id=${course.id}`, 'GET');
+                        isEnrolled = enrollCheck.data.enrolled;
+                        
+                        if (isEnrolled) {
+                            enrollCard.innerHTML = `
+                                <h3>You are enrolled</h3>
+                                <p style="color: var(--success); margin-top: 1rem; font-weight: 600;">✓ Full access to curriculum</p>
+                            `;
+                        } else {
+                            if (course.status === 'opening_soon') {
+                                enrollCard.innerHTML = `
+                                    <h3>Opening Soon</h3>
+                                    <h2 style="color: var(--success); margin: 0.5rem 0 1rem;">₹${course.price || 0}</h2>
+                                    <p style="color: var(--text-muted); margin-bottom: 1.5rem;">This course is not yet open for enrollment.</p>
+                                    <button class="btn btn-outline" style="width: 100%; border-color: #856404; color: #856404; cursor: not-allowed;" onclick="showAlert('Course will open soon!', 'error')">Opening Soon</button>
+                                `;
+                            } else {
+                                enrollCard.innerHTML = `
+                                    <h3>Enroll Now</h3>
+                                    <h2 style="color: var(--success); margin: 0.5rem 0 1rem;">₹${course.price || 0}</h2>
+                                    <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Get lifetime access to this course.</p>
+                                    <button class="btn btn-primary" style="width: 100%;" onclick="enrollCourse(${course.id})">Enroll Now</button>
+                                `;
+                            }
+                        }
+                    }
+                } else {
+                    enrollCard.innerHTML = `
+                        <h3>Enroll Now</h3>
+                        <h2 style="color: var(--success); margin: 0.5rem 0 1rem;">₹${course.price || 0}</h2>
+                        <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Please login to enroll in this course.</p>
+                        <a href="login.html" class="btn btn-primary" style="width: 100%; text-align: center;">Login to Enroll</a>
+                    `;
+                }
+
+                // Load lessons
+                loadLessons(isEnrolled);
+
+            } else {
+                document.getElementById('courseHeader').innerHTML = '<h1>Course Not Found</h1>';
+            }
+        }
+
+        async function loadLessons(isEnrolled) {
+            const lessonsContainer = document.getElementById('lessons-container');
+            
+            if (!currentUser && !isEnrolled) {
+                lessonsContainer.innerHTML = '<p>Please login to view curriculum details.</p>';
+                return;
+            }
+
+            const res = await apiCall(`lessons.php?course_id=${courseId}`, 'GET');
+            
+            if (res.success) {
+                const lessons = res.data.lessons;
+                const canViewFull = res.data.enrolled;
+
+                if (lessons.length === 0) {
+                    lessonsContainer.innerHTML = '<p>No lessons added to this course yet.</p>';
+                    return;
+                }
+
+                lessonsContainer.innerHTML = '';
+                lessons.forEach((lesson, index) => {
+                    if (canViewFull) {
+                        // Show full content
+                        let mediaCode = '';
+                        if (lesson.video_url) {
+                            // Simple youtube embed parser
+                            let youtubeId = '';
+                            const match = lesson.video_url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([^"&?\/\s]{11})/);
+                            if(match && match[1]) {
+                                youtubeId = match[1];
+                                mediaCode = `
+                                <div class="video-container">
+                                    <iframe src="https://www.youtube.com/embed/${youtubeId}" frameborder="0" allowfullscreen></iframe>
+                                </div>`;
+                            } else {
+                                mediaCode = `<p><a href="${lesson.video_url}" target="_blank">Watch Video</a></p>`;
+                            }
+                        }
+
+                        lessonsContainer.innerHTML += `
+                            <div class="lesson-item">
+                                <div class="lesson-title">Lesson ${index+1}: ${lesson.title}</div>
+                                <div class="lesson-content">
+                                    ${mediaCode}
+                                    <div style="margin-top: 1rem;">${lesson.content ? lesson.content.replace(/\n/g, '<br>') : ''}</div>
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        // Preview mode
+                        lessonsContainer.innerHTML += `
+                            <div class="lesson-item">
+                                <div class="lesson-title">
+                                    Lesson ${index+1}: ${lesson.title}
+                                    <span class="locked">🔒 Locked</span>
+                                </div>
+                            </div>
+                        `;
+                    }
+                });
+            } else {
+                lessonsContainer.innerHTML = `<p>${res.message}</p>`;
+            }
+        }
+
+        async function enrollCourse(cId) {
+            const btn = document.querySelector('.enroll-card button');
+            btn.innerText = 'Redirecting to checkout...';
+            btn.disabled = true;
+
+            setTimeout(() => {
+                window.location.href = `payment.html?course_id=${cId}`;
+            }, 600);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadCourse();
+        });
+    </script>
+</body>
+</html>

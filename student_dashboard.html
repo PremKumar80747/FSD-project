@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard - LearnHub</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <nav class="navbar">
+        <a href="index.html" class="nav-brand">📘 LearnHub</a>
+        <div class="nav-links" id="nav-links"></div>
+    </nav>
+
+    <div class="dashboard-layout">
+        <div class="sidebar">
+            <ul class="sidebar-menu">
+                <li><a href="student_dashboard.html" class="active">My Courses</a></li>
+                <li><a href="courses.html">Browse More</a></li>
+                <li><a href="#" onclick="logout()">Logout</a></li>
+            </ul>
+        </div>
+        <div class="dashboard-content">
+            <h2 style="margin-bottom: 2rem;">My Learning</h2>
+            
+            <div class="course-grid" id="my-courses">
+                <p>Loading your courses...</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const user = await checkAuth();
+            if (!user) {
+                window.location.href = 'login.html';
+                return;
+            }
+            if (user.role === 'admin') {
+                window.location.href = 'admin_dashboard.html';
+                return;
+            }
+
+            const res = await apiCall('enroll.php?action=my_courses', 'GET');
+            const grid = document.getElementById('my-courses');
+            
+            if (res.success && res.data.length > 0) {
+                grid.innerHTML = '';
+                res.data.forEach(course => {
+                    const img = course.image_url || 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80';
+                    const date = new Date(course.enrolled_at).toLocaleDateString();
+                    grid.innerHTML += `
+                        <div class="course-card">
+                            <div class="course-img" style="background-image: url('${img}')"></div>
+                            <div class="course-content">
+                                <h3 class="course-title">${course.title}</h3>
+                                <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">Enrolled on: ${date}</p>
+                                <a href="course_details.html?id=${course.id}" class="btn btn-primary" style="text-align: center;">Continue Learning</a>
+                            </div>
+                        </div>
+                    `;
+                });
+            } else {
+                grid.innerHTML = `
+                    <div style="grid-column: 1/-1; text-align: center; padding: 3rem; background: white; border-radius: 12px; box-shadow: var(--shadow);">
+                        <h3>You haven't enrolled in any courses yet.</h3>
+                        <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Start exploring and learn something new today!</p>
+                        <a href="courses.html" class="btn btn-primary">Browse Courses</a>
+                    </div>
+                `;
+            }
+        });
+    </script>
+</body>
+</html>

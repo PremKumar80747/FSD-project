@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LearnHub - Like PW.live</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <nav class="navbar">
+        <a href="index.html" class="nav-brand">📘 LearnHub</a>
+        <div class="nav-links" id="nav-links">
+            <!-- Nav links will be injected by app.js -->
+        </div>
+    </nav>
+
+    <header class="hero">
+        <div class="hero-content">
+            <h1>India's Most Trusted Learning Platform</h1>
+            <p>Get access to top-quality structured courses, expert instructors, and a community of learners. Start your journey today.</p>
+            <a href="courses.html" class="btn btn-primary" style="font-size: 1.1rem; padding: 0.8rem 2rem;">Explore Courses</a>
+        </div>
+        <div class="hero-image">
+            <img src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" alt="Students Learning">
+        </div>
+    </header>
+
+    <h2 class="section-title">Featured Courses</h2>
+    <div class="course-grid" id="featured-courses">
+        <!-- JS will populate fetching from API -->
+        <p style="text-align: center; width: 100%;">Loading courses...</p>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const res = await apiCall('courses.php', 'GET');
+            const grid = document.getElementById('featured-courses');
+            
+            if (res.success && res.data.length > 0) {
+                grid.innerHTML = '';
+                // Show max 3 courses on home
+                const courses = res.data.slice(0, 3);
+                courses.forEach(course => {
+                    const img = course.image_url || 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80';
+                    grid.innerHTML += `
+                        <div class="course-card">
+                            <div class="course-img" style="background-image: url('${img}')"></div>
+                            <div class="course-content">
+                                <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 0.5rem;">
+                                    <h3 class="course-title" style="margin-bottom: 0;">${course.title}</h3>
+                                    <span style="font-weight: 600; color: var(--success); font-size: 1.1rem; white-space: nowrap;">₹${course.price || 0}</span>
+                                </div>
+                                <p class="course-desc">${course.description.substring(0, 100)}...</p>
+                                <a href="course_details.html?id=${course.id}" class="btn btn-outline" style="text-align: center;">View Details</a>
+                            </div>
+                        </div>
+                    `;
+                });
+            } else {
+                grid.innerHTML = '<p style="text-align: center; width: 100%;">No courses available yet.</p>';
+            }
+        });
+    </script>
+</body>
+</html>

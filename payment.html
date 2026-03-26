@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Checkout - LearnHub</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .payment-container {
+            max-width: 800px;
+            margin: 4rem auto;
+            padding: 0 1rem;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+        .payment-card {
+            background: var(--card-bg);
+            padding: 2rem;
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+        }
+        .summary-card {
+            background: #f8f9fa;
+            padding: 2rem;
+            border-radius: var(--border-radius);
+            height: fit-content;
+        }
+        .summary-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .summary-total {
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--primary);
+            margin-top: 1rem;
+        }
+        @media (max-width: 768px) {
+            .payment-container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar">
+        <a href="index.html" class="nav-brand">📘 LearnHub</a>
+        <div class="nav-links" id="nav-links"></div>
+    </nav>
+
+    <div id="alert" class="alert" style="margin: 1rem 5%;"></div>
+
+    <div class="payment-container" id="paymentContent" style="display: none;">
+        <!-- Payment Form -->
+        <div class="payment-card">
+            <h3>Payment Details</h3>
+            <p style="color: var(--text-muted); margin-bottom: 2rem; font-size: 0.9rem;">Complete your purchase by providing your payment details.</p>
+            
+            <form id="paymentForm">
+                <div class="form-group">
+                    <label>Cardholder Name</label>
+                    <input type="text" class="form-control" required placeholder="John Doe">
+                </div>
+                <div class="form-group">
+                    <label>Card Number</label>
+                    <input type="text" class="form-control" required placeholder="0000 0000 0000 0000" maxlength="19">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label>Expiry Date</label>
+                        <input type="text" class="form-control" required placeholder="MM/YY" maxlength="5">
+                    </div>
+                    <div class="form-group">
+                        <label>CVV</label>
+                        <input type="password" class="form-control" required placeholder="123" maxlength="3">
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn btn-primary" id="payBtn" style="width: 100%; margin-top: 1.5rem; font-size: 1.1rem; padding: 1rem;">
+                    Pay Now
+                </button>
+                <div style="text-align: center; margin-top: 1rem;">
+                    <a href="#" id="cancelLink" style="color: var(--text-muted); font-size: 0.9rem;">Cancel and return to course</a>
+                </div>
+            </form>
+        </div>
+
+        <!-- Order Summary -->
+        <div class="summary-card">
+            <h3>Order Summary</h3>
+            <div style="margin-top: 1.5rem;">
+                <h4 id="summaryTitle" style="margin-bottom: 0.5rem;">Course Title</h4>
+                <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">Lifetime Access</p>
+                
+                <div class="summary-item">
+                    <span>Original Price</span>
+                    <span id="summaryOriginalPrice">₹0.00</span>
+                </div>
+                <div class="summary-item">
+                    <span>Discount</span>
+                    <span style="color: var(--success);">-₹0.00</span>
+                </div>
+                <div class="summary-total">
+                    <span>Total</span>
+                    <span id="summaryTotalPrice">₹0.00</span>
+                </div>
+            </div>
+            <div style="margin-top: 2rem; display: flex; align-items: center; gap: 0.5rem; color: var(--text-muted); font-size: 0.85rem;">
+                <span>🔒 Secure 256-bit encrypted connection</span>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const courseId = urlParams.get('course_id');
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const user = await checkAuth();
+            if (!user) {
+                window.location.href = `login.html`;
+                return;
+            }
+
+            if (!courseId) {
+                showAlert('No course selected for payment.', 'error');
+                setTimeout(() => window.location.href = 'courses.html', 2000);
+                return;
+            }
+
+            // Load Course Details
+            const res = await apiCall(`courses.php?id=${courseId}`, 'GET');
+            if (res.success && res.data) {
+                if (res.data.status === 'opening_soon') {
+                    showAlert('This course is not yet open for enrollment.', 'error');
+                    setTimeout(() => window.location.href = `course_details.html?id=${courseId}`, 2000);
+                    return;
+                }
+
+                document.getElementById('paymentContent').style.display = 'grid';
+                document.getElementById('summaryTitle').innerText = res.data.title;
+                const price = res.data.price ? parseFloat(res.data.price).toFixed(2) : '0.00';
+                document.getElementById('summaryOriginalPrice').innerText = `₹${price}`;
+                document.getElementById('summaryTotalPrice').innerText = `₹${price}`;
+                
+                document.getElementById('cancelLink').href = `course_details.html?id=${courseId}`;
+            } else {
+                showAlert('Error loading course details.', 'error');
+                setTimeout(() => window.location.href = 'courses.html', 2000);
+            }
+        });
+
+        document.getElementById('paymentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const btn = document.getElementById('payBtn');
+            btn.innerText = 'Processing Payment...';
+            btn.disabled = true;
+
+            // Simulate network delay for payment
+            setTimeout(async () => {
+                const res = await apiCall('enroll.php', 'POST', { action: 'enroll', course_id: courseId });
+                
+                if (res.success) {
+                    showAlert('Payment Successful! You are now enrolled.', 'success');
+                    setTimeout(() => {
+                        window.location.href = 'student_dashboard.html';
+                    }, 1500);
+                } else {
+                    showAlert(res.message, 'error');
+                    btn.innerText = 'Pay Now';
+                    btn.disabled = false;
+                }
+            }, 1500);
+        });
+    </script>
+</body>
+</html>
